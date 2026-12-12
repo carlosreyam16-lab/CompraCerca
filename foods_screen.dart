@@ -1,0 +1,4 @@
+import 'package:flutter/material.dart';import '../models/food_item.dart';import '../widgets/food_tile.dart';
+class FoodsScreen extends StatelessWidget{const FoodsScreen({super.key,required this.foods,required this.remove});final List<FoodItem> foods;final ValueChanged<FoodItem> remove;
+ @override Widget build(BuildContext context)=>Column(children:[const Padding(padding:EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Mis alimentos',style:TextStyle(fontSize:27,fontWeight:FontWeight.bold,color:Color(0xFF174B38))),Text('Controla lo que tienes en casa')]))),Expanded(child:foods.isEmpty?const Center(child:Text('Tu despensa está vacía')):ListView(padding:const EdgeInsets.fromLTRB(18,0,18,90),children:foods.map((f)=>FoodTile(food:f,onDelete:()=>remove(f))).toList()))]);
+}

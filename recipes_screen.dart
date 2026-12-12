@@ -1,0 +1,5 @@
+import 'package:flutter/material.dart';import '../models/food_item.dart';
+class RecipesScreen extends StatelessWidget{const RecipesScreen({super.key,required this.foods});final List<FoodItem> foods;
+ @override Widget build(BuildContext context){final names=foods.map((f)=>f.name.toLowerCase()).toList();final recipes=[['Arroz con huevo','Arroz, huevos'],['Ensalada de tomate','Tomates'],['Tortilla casera','Huevos, tomate'],['Leche con avena','Leche, avena']];final matches=recipes.where((r)=>r[1].split(', ').any((i)=>names.any((n)=>n.contains(i)))).toList();
+ return ListView(padding:const EdgeInsets.all(20),children:[const Text('Recetas sugeridas',style:TextStyle(fontSize:27,fontWeight:FontWeight.bold,color:Color(0xFF174B38))),const Text('Ideas según tus ingredientes'),const SizedBox(height:16),if(matches.isEmpty)const Text('Agrega alimentos para ver recetas.'),...matches.map((r)=>Card(color:Colors.white,child:ListTile(leading:const Icon(Icons.restaurant),title:Text(r[0]),subtitle:Text('Ingredientes: ${r[1]}'))))]);}
+}
