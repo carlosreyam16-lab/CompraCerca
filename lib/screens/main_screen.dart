@@ -1,110 +1,27 @@
 import 'package:flutter/material.dart';
-
-import 'home_screen.dart';
-import 'search_screen.dart';
-import 'favorites_screen.dart';
-import 'profile_screen.dart';
-
-class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
-
-  @override
-  State<MainScreen> createState() => _MainScreenState();
-}
-
-class _MainScreenState extends State<MainScreen> {
-  int _index = 0;
-  int _refresh = 0;
-
-  void _refreshPages() => setState(() => _refresh++);
-
-  String get _title => const [
-    'CompraCerca', 'Buscar productos', 'Mis favoritos', 'Mi perfil'
-  ][_index];
-
-  Widget _selectedPage() {
-    switch (_index) {
-      case 1:
-        return SearchScreen(
-          key: ValueKey('search$_refresh'),
-          onSaved: _refreshPages,
-        );
-      case 2:
-        return FavoritesScreen(key: ValueKey('favorites$_refresh'));
-      case 3:
-        return ProfileScreen(key: ValueKey('profile$_refresh'));
-      default:
-        return HomeScreen(
-          key: ValueKey('home$_refresh'),
-          onChanged: _refreshPages,
-        );
-    }
-  }
-
-  NavigationBar _bottomNavigation() => NavigationBar(
-    selectedIndex: _index,
-    onDestinationSelected: (value) => setState(() => _index = value),
-    destinations: const [
-      NavigationDestination(
-        icon: Icon(Icons.home_outlined),
-        selectedIcon: Icon(Icons.home),
-        label: 'Inicio',
-      ),
-      NavigationDestination(icon: Icon(Icons.search), label: 'Buscar'),
-      NavigationDestination(
-        icon: Icon(Icons.favorite_border),
-        selectedIcon: Icon(Icons.favorite),
-        label: 'Favoritos',
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.person_outline),
-        selectedIcon: Icon(Icons.person),
-        label: 'Perfil',
-      ),
-    ],
-  );
-
-  NavigationRail _sideNavigation() => NavigationRail(
-    selectedIndex: _index,
-    onDestinationSelected: (value) => setState(() => _index = value),
-    labelType: NavigationRailLabelType.all,
-    destinations: const [
-      NavigationRailDestination(
-        icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home),
-        label: Text('Inicio'),
-      ),
-      NavigationRailDestination(
-        icon: Icon(Icons.search), label: Text('Buscar'),
-      ),
-      NavigationRailDestination(
-        icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite),
-        label: Text('Favoritos'),
-      ),
-      NavigationRailDestination(
-        icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person),
-        label: Text('Perfil'),
-      ),
-    ],
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        if (constraints.maxWidth >= 720) {
-          return Row(children: [
-            _sideNavigation(),
-            const VerticalDivider(width: 1),
-            Expanded(child: _selectedPage()),
-          ]);
-        }
-        return _selectedPage();
-      }),
-      bottomNavigationBar:
-          MediaQuery.sizeOf(context).width < 720 ? _bottomNavigation() : null,
-    );
-  }
+import '../models/food_item.dart';import '../services/storage_service.dart';
+import 'home_screen.dart';import 'foods_screen.dart';import 'recipes_screen.dart';import 'shopping_screen.dart';
+class MainScreen extends StatefulWidget{const MainScreen({super.key});@override State<MainScreen> createState()=>_MainScreenState();}
+class _MainScreenState extends State<MainScreen>{
+ final store=StorageService();int tab=0;bool loading=true;List<FoodItem> foods=[];List<String> shopping=[];
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{final f=await store.loadFoods(),s=await store.loadShopping();if(!mounted)return;setState((){foods=f;shopping=s;loading=false;});await store.saveFoods(foods);await store.saveShopping(shopping);}
+ Future<void> addFood()async{
+  final name=TextEditingController(),qty=TextEditingController(text:'1'),unit=TextEditingController(text:'unidades');DateTime expiry=DateTime.now().add(const Duration(days:7));
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,ds)=>AlertDialog(title:const Text('Agregar alimento'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+   TextField(controller:name,decoration:const InputDecoration(labelText:'Nombre')),
+   TextField(controller:qty,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Cantidad')),
+   TextField(controller:unit,decoration:const InputDecoration(labelText:'Unidad')),
+   TextButton.icon(icon:const Icon(Icons.calendar_month),label:Text('Vence: ${expiry.day}/${expiry.month}/${expiry.year}'),onPressed:()async{final d=await showDatePicker(context:ctx,initialDate:expiry,firstDate:DateTime.now().subtract(const Duration(days:365)),lastDate:DateTime.now().add(const Duration(days:3650)));if(d!=null)ds(()=>expiry=d);})
+  ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Guardar'))])));
+  if(ok==true&&name.text.trim().isNotEmpty){setState(()=>foods.add(FoodItem(id:DateTime.now().microsecondsSinceEpoch.toString(),name:name.text.trim(),quantity:int.tryParse(qty.text)??1,unit:unit.text.trim(),expiry:expiry)));await store.saveFoods(foods);}
+ }
+ Future<void> addShopping()async{final c=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Añadir producto'),content:TextField(controller:c),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Añadir'))]));if(ok==true&&c.text.trim().isNotEmpty){setState(()=>shopping.add(c.text.trim()));await store.saveShopping(shopping);}}
+ @override Widget build(BuildContext context){if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator()));
+ final pages=[HomeScreen(foods:foods,go:(i)=>setState(()=>tab=i)),FoodsScreen(foods:foods,remove:(f)async{setState(()=>foods.removeWhere((x)=>x.id==f.id));await store.saveFoods(foods);}),RecipesScreen(foods:foods),ShoppingScreen(items:shopping,changed:(v)async{setState(()=>shopping=v);await store.saveShopping(shopping);})];
+ return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),
+ floatingActionButton:tab==1?FloatingActionButton.extended(onPressed:addFood,icon:const Icon(Icons.add),label:const Text('Agregar alimento')):tab==3?FloatingActionButton.extended(onPressed:addShopping,icon:const Icon(Icons.add),label:const Text('Añadir producto')):null,
+ bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:const[
+ NavigationDestination(icon:Icon(Icons.home_outlined),label:'Inicio'),NavigationDestination(icon:Icon(Icons.kitchen_outlined),label:'Alimentos'),NavigationDestination(icon:Icon(Icons.restaurant_menu),label:'Recetas'),NavigationDestination(icon:Icon(Icons.shopping_cart_outlined),label:'Compras')]));
+ }
 }
